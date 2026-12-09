@@ -52,8 +52,8 @@ const maxTopQty = computed(() => {
 })
 
 const activeOrdersSource = computed(() => {
-  if (isOwner.value && analytics.value?.orders) {
-    return analytics.value.orders
+  if (isOwner.value) {
+    return analytics.value?.orders || []
   }
   return daily.value?.recent_orders || []
 })
@@ -227,7 +227,7 @@ onMounted(loadReports)
 
         <div class="kpi-grid num">
           <div class="kpi">
-            <small>Period Revenue ({{ analytics.order_count }} orders)</small>
+            <small>Period Revenue ({{ analytics.period_orders }} orders)</small>
             <strong>₱{{ Number(analytics.period_sales).toFixed(2) }}</strong>
           </div>
           <div class="kpi eco">

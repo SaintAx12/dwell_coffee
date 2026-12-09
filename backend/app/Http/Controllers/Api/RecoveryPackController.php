@@ -8,6 +8,7 @@ use App\Models\Setting;
 use App\Services\RecoveryPackService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Storage;
 
 class RecoveryPackController extends Controller
 {
@@ -24,20 +25,22 @@ class RecoveryPackController extends Controller
     public function generate(Request $request, RecoveryPackService $svc)
     {
         $sendEmail = (bool) $request->input('send_email', false);
-        $simulateFail = (bool) $request->input('simulate_fail', false);
-        return response()->json($svc->generatePack('manual', $sendEmail, $simulateFail), 201);
+
+        return response()->json($svc->generatePack('manual', $sendEmail), 201);
     }
 
     public function retryEmail(RecoveryPackService $svc, int $id)
     {
         $pack = RecoveryPack::findOrFail($id);
+
         return response()->json($svc->sendPackWithRetry($pack));
     }
 
     public function download(int $id)
     {
         $pack = RecoveryPack::findOrFail($id);
-        return response()->download(storage_path('app/' . $pack->file_ref));
+
+        return Storage::download($pack->file_ref);
     }
 
     public function getSettings()
@@ -45,6 +48,7 @@ class RecoveryPackController extends Controller
         return [
             'owner_email' => Setting::where('setting_key', 'owner_email')->value('value'),
             'send_time' => Setting::where('setting_key', 'send_time')->value('value'),
+            'pack_password_configured' => Setting::where('setting_key', 'pack_password')->whereNotNull('value')->exists(),
         ];
     }
 
@@ -63,6 +67,7 @@ class RecoveryPackController extends Controller
                 ['value' => Crypt::encryptString($request->pack_password)]
             );
         }
+
         return response()->json(['message' => 'Recovery settings saved.']);
     }
 
@@ -85,6 +90,7 @@ class RecoveryPackController extends Controller
         Setting::updateOrCreate(['setting_key' => 'tumbler_discount'], ['value' => (string) $request->tumbler_discount]);
         Setting::updateOrCreate(['setting_key' => 'senior_discount_pct'], ['value' => (string) $request->senior_discount_pct]);
         Setting::updateOrCreate(['setting_key' => 'pwd_discount_pct'], ['value' => (string) $request->pwd_discount_pct]);
+
         return response()->json(['message' => 'Discount rates updated.']);
     }
 }

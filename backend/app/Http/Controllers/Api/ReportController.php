@@ -26,7 +26,11 @@ class ReportController extends Controller
             'gcash_sales' => $todayValid->where('payment_method', 'gcash')->sum('total'),
             'total_discounts' => $todayValid->sum('discount_amount'),
             'tumbler_count' => $todayValid->where('discount_type', 'tumbler')->count(),
-            'recent_orders' => Order::with('items')->latest()->take(20)->get(),
+            'recent_orders' => Order::with('items')
+                ->whereDate('created_at', today())
+                ->latest()
+                ->take(20)
+                ->get(),
         ];
     }
 
@@ -35,9 +39,11 @@ class ReportController extends Controller
         $from = $request->query('from', now()->subDays(7)->toDateString());
         $to = $request->query('to', now()->toDateString());
 
-        $orders = Order::whereNull('void_reason')
-            ->whereBetween('created_at', [$from . ' 00:00:00', $to . ' 23:59:59'])
+        $periodOrders = Order::with('items')
+            ->whereBetween('created_at', [$from.' 00:00:00', $to.' 23:59:59'])
+            ->latest()
             ->get();
+        $orders = $periodOrders->whereNull('void_reason')->values();
 
         $topItems = OrderItem::whereIn('order_id', $orders->pluck('order_id'))
             ->select('item_name', DB::raw('SUM(quantity) as total_qty'), DB::raw('SUM(quantity * unit_price) as revenue'))
@@ -46,7 +52,7 @@ class ReportController extends Controller
             ->get();
 
         $wasteEntries = WasteLog::with('stockItem')
-            ->whereBetween('created_at', [$from . ' 00:00:00', $to . ' 23:59:59'])
+            ->whereBetween('created_at', [$from.' 00:00:00', $to.' 23:59:59'])
             ->get();
 
         $wasteByReason = $wasteEntries->groupBy('reason')->map(fn ($group, $reason) => [
@@ -60,6 +66,7 @@ class ReportController extends Controller
         return [
             'period_sales' => $orders->sum('total'),
             'period_orders' => $orders->count(),
+            'orders' => $periodOrders,
             'top_items' => $topItems,
             'waste_by_reason' => $wasteByReason,
             'total_waste_qty' => $wasteEntries->sum('quantity'),

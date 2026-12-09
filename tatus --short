@@ -1,0 +1,166 @@
+[1mdiff --git a/backend/app/Http/Controllers/Api/RecoveryPackController.php b/backend/app/Http/Controllers/Api/RecoveryPackController.php[m
+[1mindex dc2c64c..e97c3aa 100644[m
+[1m--- a/backend/app/Http/Controllers/Api/RecoveryPackController.php[m
+[1m+++ b/backend/app/Http/Controllers/Api/RecoveryPackController.php[m
+[36m@@ -8,6 +8,7 @@[m
+ use App\Services\RecoveryPackService;[m
+ use Illuminate\Http\Request;[m
+ use Illuminate\Support\Facades\Crypt;[m
+[32m+[m[32muse Illuminate\Support\Facades\Storage;[m
+ [m
+ class RecoveryPackController extends Controller[m
+ {[m
+[36m@@ -24,20 +25,22 @@[m [mpublic function index()[m
+     public function generate(Request $request, RecoveryPackService $svc)[m
+     {[m
+         $sendEmail = (bool) $request->input('send_email', false);[m
+[31m-        $simulateFail = (bool) $request->input('simulate_fail', false);[m
+[31m-        return response()->json($svc->generatePack('manual', $sendEmail, $simulateFail), 201);[m
+[32m+[m
+[32m+[m[32m        return response()->json($svc->generatePack('manual', $sendEmail), 201);[m
+     }[m
+ [m
+     public function retryEmail(RecoveryPackService $svc, int $id)[m
+     {[m
+         $pack = RecoveryPack::findOrFail($id);[m
+[32m+[m
+         return response()->json($svc->sendPackWithRetry($pack));[m
+     }[m
+ [m
+     public function download(int $id)[m
+     {[m
+         $pack = RecoveryPack::findOrFail($id);[m
+[31m-        return response()->download(storage_path('app/' . $pack->file_ref));[m
+[32m+[m
+[32m+[m[32m        return Storage::download($pack->file_ref);[m
+     }[m
+ [m
+     public function getSettings()[m
+[36m@@ -45,6 +48,7 @@[m [mpublic function getSettings()[m
+         return [[m
+             'owner_email' => Setting::where('setting_key', 'owner_email')->value('value'),[m
+             'send_time' => Setting::where('setting_key', 'send_time')->value('value'),[m
+[32m+[m[32m            'pack_password_configured' => Setting::where('setting_key', 'pack_password')->whereNotNull('value')->exists(),[m
+         ];[m
+     }[m
+ [m
+[36m@@ -63,6 +67,7 @@[m [mpublic function updateSettings(Request $request)[m
+                 ['value' => Crypt::encryptString($request->pack_password)][m
+             );[m
+         }[m
+[32m+[m
+         return response()->json(['message' => 'Recovery settings saved.']);[m
+     }[m
+ [m
+[36m@@ -85,6 +90,7 @@[m [mpublic function updateDiscounts(Request $request)[m
+         Setting::updateOrCreate(['setting_key' => 'tumbler_discount'], ['value' => (string) $request->tumbler_discount]);[m
+         Setting::updateOrCreate(['setting_key' => 'senior_discount_pct'], ['value' => (string) $request->senior_discount_pct]);[m
+         Setting::updateOrCreate(['setting_key' => 'pwd_discount_pct'], ['value' => (string) $request->pwd_discount_pct]);[m
+[32m+[m
+         return response()->json(['message' => 'Discount rates updated.']);[m
+     }[m
+[31m-}[m
+\ No newline at end of file[m
+[32m+[m[32m}[m
+[1mdiff --git a/backend/app/Http/Controllers/Api/ReportController.php b/backend/app/Http/Controllers/Api/ReportController.php[m
+[1mindex 7969b1a..0b5ddab 100644[m
+[1m--- a/backend/app/Http/Controllers/Api/ReportController.php[m
+[1m+++ b/backend/app/Http/Controllers/Api/ReportController.php[m
+[36m@@ -26,7 +26,11 @@[m [mpublic function daily()[m
+             'gcash_sales' => $todayValid->where('payment_method', 'gcash')->sum('total'),[m
+             'total_discounts' => $todayValid->sum('discount_amount'),[m
+             'tumbler_count' => $todayValid->where('discount_type', 'tumbler')->count(),[m
+[31m-            'recent_orders' => Order::with('items')->latest()->take(20)->get(),[m
+[32m+[m[32m            'recent_orders' => Order::with('items')[m
+[32m+[m[32m                ->whereDate('created_at', today())[m
+[32m+[m[32m                ->latest()[m
+[32m+[m[32m                ->take(20)[m
+[32m+[m[32m                ->get(),[m
+         ];[m
+     }[m
+ [m
+[36m@@ -35,9 +39,11 @@[m [mpublic function analytics(Request $request)[m
+         $from = $request->query('from', now()->subDays(7)->toDateString());[m
+         $to = $request->query('to', now()->toDateString());[m
+ [m
+[31m-        $orders = Order::whereNull('void_reason')[m
+[31m-            ->whereBetween('created_at', [$from . ' 00:00:00', $to . ' 23:59:59'])[m
+[32m+[m[32m        $periodOrders = Order::with('items')[m
+[32m+[m[32m            ->whereBetween('created_at', [$from.' 00:00:00', $to.' 23:59:59'])[m
+[32m+[m[32m            ->latest()[m
+             ->get();[m
+[32m+[m[32m        $orders = $periodOrders->whereNull('void_reason')->values();[m
+ [m
+         $topItems = OrderItem::whereIn('order_id', $orders->pluck('order_id'))[m
+             ->select('item_name', DB::raw('SUM(quantity) as total_qty'), DB::raw('SUM(quantity * unit_price) as revenue'))[m
+[36m@@ -46,7 +52,7 @@[m [mpublic function analytics(Request $request)[m
+             ->get();[m
+ [m
+         $wasteEntries = WasteLog::with('stockItem')[m
+[31m-            ->whereBetween('created_at', [$from . ' 00:00:00', $to . ' 23:59:59'])[m
+[32m+[m[32m            ->whereBetween('created_at', [$from.' 00:00:00', $to.' 23:59:59'])[m
+             ->get();[m
+ [m
+         $wasteByReason = $wasteEntries->groupBy('reason')->map(fn ($group, $reason) => [[m
+[36m@@ -60,6 +66,7 @@[m [mpublic function analytics(Request $request)[m
+         return [[m
+             'period_sales' => $orders->sum('total'),[m
+             'period_orders' => $orders->count(),[m
+[32m+[m[32m            'orders' => $periodOrders,[m
+             'top_items' => $topItems,[m
+             'waste_by_reason' => $wasteByReason,[m
+             'total_waste_qty' => $wasteEntries->sum('quantity'),[m
+[36m@@ -74,4 +81,4 @@[m [mpublic function auditLogs()[m
+     {[m
+         return AuditLog::latest()->take(50)->get();[m
+     }[m
+[31m-}[m
+\ No newline at end of file[m
+[32m+[m[32m}[m
+[1mdiff --git a/backend/app/Mail/RecoveryPackMail.php b/backend/app/Mail/RecoveryPackMail.php[m
+[1mindex d38cf83..b97b08f 100644[m
+[1m--- a/backend/app/Mail/RecoveryPackMail.php[m
+[1m+++ b/backend/app/Mail/RecoveryPackMail.php[m
+[36m@@ -3,23 +3,19 @@[m
+ namespace App\Mail;[m
+ [m
+ use App\Models\RecoveryPack;[m
+[31m-use Illuminate\Bus\Queueable;[m
+ use Illuminate\Mail\Mailable;[m
+ use Illuminate\Mail\Mailables\Attachment;[m
+ use Illuminate\Mail\Mailables\Content;[m
+ use Illuminate\Mail\Mailables\Envelope;[m
+[31m-use Illuminate\Queue\SerializesModels;[m
+ [m
+ class RecoveryPackMail extends Mailable[m
+ {[m
+[31m-    use Queueable, SerializesModels;[m
+[31m-[m
+     public function __construct(public RecoveryPack $pack) {}[m
+ [m
+     public function envelope(): Envelope[m
+     {[m
+         return new Envelope([m
+[31m-            subject: 'Dwell Coffee — Daily Off-Site Disaster Recovery Pack (' . now()->format('Y-m-d') . ')'[m
+[32m+[m[32m            subject: 'Dwell Coffee — Daily Off-Site Disaster Recovery Pack ('.now()->format('Y-m-d').')'[m
+         );[m
+     }[m
+ [m
+[36m@@ -31,18 +27,18 @@[m [mpublic function content(): Content[m
+ [m
+         return new Content([m
+             htmlString: '<h2>Dwell Coffee — Off-Site Disaster Recovery Pack</h2>'[m
+[31m-                . '<p>Attached is your AES-256 password-protected Recovery Pack generated on <strong>' . now()->format('Y-m-d H:i') . '</strong>.</p>'[m
+[31m-                . '<p>Unlock the ZIP file using the Recovery Pack password configured in your POS settings.</p>'[m
+[31m-                . $note[m
+[32m+[m[32m                .'<p>Attached is your AES-256 password-protected Recovery Pack generated on <strong>'.now()->format('Y-m-d H:i').'</strong>.</p>'[m
+[32m+[m[32m                .'<p>Unlock the ZIP file using the Recovery Pack password configured in your POS settings.</p>'[m
+[32m+[m[32m                .$note[m
+         );[m
+     }[m
+ [m
+     public function attachments(): array[m
+     {[m
+         return [[m
+[31m-            Attachment::fromPath(storage_path('app/' . $this->pack->file_ref))[m
+[32m+[m[32m  

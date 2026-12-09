@@ -26,11 +26,9 @@ Schedule::call(function () {
 })->dailyAt('23:55');
 
 $sendTime = '22:00';
-try {
-    if (Schema::hasTable('settings')) {
-        $sendTime = Setting::where('setting_key', 'send_time')->value('value') ?? '22:00';
-    }
-} catch (\Throwable $e) {}
+if (Schema::hasTable('settings')) {
+    $sendTime = Setting::where('setting_key', 'send_time')->value('value') ?? '22:00';
+}
 
 Schedule::call(function (RecoveryPackService $svc) {
     $svc->generatePack('scheduled', true);

@@ -24,11 +24,12 @@ class StockItem extends Model
     ];
 
     protected $casts = [
-        'quantity'            => 'float',
-        'min_level'           => 'float',
-        'unit_cost'           => 'decimal:2',
+        'quantity' => 'float',
+        'min_level' => 'float',
+        'unit_cost' => 'decimal:2',
+        'expiry_date' => 'date',
         'expiry_warning_days' => 'integer',
-        'shelf_life_days'     => 'integer',
+        'shelf_life_days' => 'integer',
     ];
 
     protected $appends = [
@@ -81,7 +82,7 @@ class StockItem extends Model
 
     public function getIsExpiringAttribute(): bool
     {
-        if ((float) $this->quantity <= 0 || !$this->earliest_expiry) {
+        if ((float) $this->quantity <= 0 || ! $this->earliest_expiry) {
             return false;
         }
 

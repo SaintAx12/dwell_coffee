@@ -9,7 +9,6 @@ use App\Models\StockBatch;
 use App\Models\StockItem;
 use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
@@ -53,7 +52,6 @@ class DatabaseSeeder extends Seeder
 
         Setting::create(['setting_key' => 'owner_email', 'value' => 'owner@dwellcoffee.ph']);
         Setting::create(['setting_key' => 'send_time', 'value' => '22:00']);
-        Setting::create(['setting_key' => 'pack_password', 'value' => Crypt::encryptString('dwell2026')]);
         Setting::create(['setting_key' => 'tumbler_discount', 'value' => '10']);
         Setting::create(['setting_key' => 'senior_discount_pct', 'value' => '20']);
         Setting::create(['setting_key' => 'pwd_discount_pct', 'value' => '20']);
