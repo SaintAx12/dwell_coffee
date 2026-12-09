@@ -90,8 +90,7 @@ Login with `POST /api/login` using `employee_no` and `password`. The response co
 | `PATCH` | `/users/{user}/reset-password` | Owner | Reset a staff password |
 | `GET` | `/recovery-packs` | Owner | List recovery packs |
 | `GET` | `/recovery-packs/estimate` | Owner | Calculate the recovery estimate |
-| `POST` | `/recovery-packs/generate` | Owner | Generate a recovery pack; optional JSON field: `send_email` |
-| `POST` | `/recovery-packs/{recoveryPack}/retry-email` | Owner | Retry sending a recovery pack |
+| `POST` | `/recovery-packs/generate` | Owner | Generate a password-protected Recovery Pack ZIP |
 | `GET` | `/recovery-packs/{recoveryPack}/download` | Owner | Download a recovery pack |
 | `GET` | `/settings/recovery` | Owner | Read recovery settings |
 | `PUT` | `/settings/recovery` | Owner | Update recovery settings |
