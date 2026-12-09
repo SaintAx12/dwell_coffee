@@ -12,6 +12,7 @@ COPY . .
 
 RUN mkdir -p database && touch database/database.sqlite
 RUN composer install --no-dev --optimize-autoloader --no-interaction
+RUN php artisan storage:link
 
 EXPOSE 10000
 

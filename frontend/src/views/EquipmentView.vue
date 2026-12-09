@@ -5,6 +5,12 @@ import api from '../api/axios'
 const equipment = ref([])
 const form = ref({ name: '', quantity: 1, purchase_date: '', value: '', value_type: 'estimated', photo: null })
 
+const photoUrl = (path) => {
+  const apiUrl = new URL(api.defaults.baseURL, window.location.origin)
+  const encodedPath = path.split('/').map(encodeURIComponent).join('/')
+  return new URL(`/storage/${encodedPath}`, apiUrl).toString()
+}
+
 const loadEquipment = async () => {
   equipment.value = (await api.get('/equipment')).data
 }
@@ -61,7 +67,7 @@ onMounted(loadEquipment)
       <tbody>
         <tr v-for="e in equipment" :key="e.id" class="num">
           <td>
-            <img v-if="e.photo_path" :src="`http://127.0.0.1:8000/storage/${e.photo_path}`" class="thumb" />
+            <img v-if="e.photo_path" :src="photoUrl(e.photo_path)" class="thumb" />
             <div v-else class="no-thumb">☕</div>
           </td>
           <td><strong>{{ e.name }}</strong></td>
